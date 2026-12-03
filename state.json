@@ -343,10 +343,10 @@
   ],
   "queue_index": 57,
   "stats": {
-    "success": 139,
+    "success": 141,
     "failed": 32
   },
-  "current_part": 3,
+  "current_part": 5,
   "total_parts": 5,
   "source_duration": 620.9,
   "checkpoint_step": "rendering",
