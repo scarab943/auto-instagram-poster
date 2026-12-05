@@ -344,7 +344,7 @@
   "queue_index": 58,
   "stats": {
     "success": 146,
-    "failed": 34
+    "failed": 35
   },
   "current_part": 5,
   "total_parts": 5,
