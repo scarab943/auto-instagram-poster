@@ -31,8 +31,10 @@ class VideoEngine:
             "--concurrent-fragments", "4", 
             "--socket-timeout", "30", 
             "--extractor-retries", "3", 
-            # 🌟 حذف player_skip و استفاده از کلاینت‌های پایدار موبایل
-            "--extractor-args", f"youtube:player_client=ios,mweb,android_vr;youtubepot-bgutilhttp:base_url={Config.PO_TOKEN_PROVIDER_URL}"
+            "--force-ipv4",     # 🌟 اجبار به استفاده از IPv4 برای دور زدن بلاک WARP
+            "--no-cache-dir",   # 🌟 جلوگیری از کش شدن توکن‌های قدیمی
+            # 🌟 استفاده از کلاینت‌هایی که معمولاً 403 نمی‌دن
+            "--extractor-args", f"youtube:player_client=android_vr,ios,mweb;youtubepot-bgutilhttp:base_url={Config.PO_TOKEN_PROVIDER_URL}"
         ]
         
         if shutil.which("deno"): 
