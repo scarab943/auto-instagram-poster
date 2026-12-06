@@ -31,10 +31,10 @@ class VideoEngine:
             "--concurrent-fragments", "4", 
             "--socket-timeout", "30", 
             "--extractor-retries", "3", 
-            "--force-ipv4",     # 🌟 اجبار به استفاده از IPv4 برای دور زدن بلاک WARP
-            "--no-cache-dir",   # 🌟 جلوگیری از کش شدن توکن‌های قدیمی
-            # 🌟 استفاده از کلاینت‌هایی که معمولاً 403 نمی‌دن
-            "--extractor-args", f"youtube:player_client=android_vr,ios,mweb;youtubepot-bgutilhttp:base_url={Config.PO_TOKEN_PROVIDER_URL}"
+            "--force-ipv4",     
+            "--no-cache-dir",   
+            # 🌟 استفاده از کلاینت tv (تلویزیون) که 403 نمی‌ده
+            "--extractor-args", f"youtube:player_client=tv,ios,mweb;youtubepot-bgutilhttp:base_url={Config.PO_TOKEN_PROVIDER_URL}"
         ]
         
         if shutil.which("deno"): 
@@ -45,7 +45,17 @@ class VideoEngine:
         if cookies_path.exists(): 
             base_args.extend(["--cookies", str(cookies_path)])
         
-        for fmt in ["best[ext=mp4]/best", "18/22/17/36", "bv*+ba/b", "worst"]:
+        # 🌟 مجبور کردن yt-dlp به دانلود فقط با فرمت H.264 (avc1) که بلاک نمی‌شه
+        # 🌟 اگر فرمت avc1 پیدا نشد، فرمت‌های دیگه رو امتحان می‌کنه
+        formats_to_try = [
+            "bv*[vcodec^=avc1][ext=mp4]+ba[ext=m4a]/b[ext=mp4]/best[ext=mp4]",
+            "best[ext=mp4]/best",
+            "18/22/17/36", 
+            "bv*+ba/b", 
+            "worst"
+        ]
+        
+        for fmt in formats_to_try:
             cmd = ["yt-dlp", "-f", fmt] + base_args + [f"https://www.youtube.com/watch?v={video_id}"]
             try:
                 log.info(f"Trying to download with format: {fmt}...")
