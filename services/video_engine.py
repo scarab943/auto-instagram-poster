@@ -10,7 +10,9 @@ log = logging.getLogger(__name__)
 class VideoEngine:
     def __init__(self, tmp_dir):
         self.tmp_dir = tmp_dir
-        self.whisper_model = WhisperModel("small.en", device="cpu", compute_type="int8")
+        # 🌟 استفاده از مدل انتخابی کاربر
+        log.info(f"Loading Whisper model: {Config.WHISPER_MODEL}")
+        self.whisper_model = WhisperModel(Config.WHISPER_MODEL, device="cpu", compute_type="int8")
 
     def download_video(self, video_id):
         output_tpl = str(self.tmp_dir / f"{video_id}.%(ext)s")
@@ -30,7 +32,8 @@ class VideoEngine:
             "--concurrent-fragments", "4", 
             "--socket-timeout", "30", 
             "--extractor-retries", "3", 
-            "--extractor-args", f"youtube:player_client=tv_embedded,android_vr,ios;youtubepot-bgutilhttp:base_url={Config.PO_TOKEN_PROVIDER_URL}"
+            # 🌟 ترفند نهایی: نادیده گرفتن صفحه وب و استفاده از کلاینت‌های قوی برای دور زدن 403
+            "--extractor-args", f"youtube:player_client=tv_embedded,android_vr,ios;player_skip=webpage,configs;youtubepot-bgutilhttp:base_url={Config.PO_TOKEN_PROVIDER_URL}"
         ]
         
         if shutil.which("deno"): 
@@ -99,6 +102,7 @@ class VideoEngine:
         if has_subtitles:
             log.info("✅ Subtitle file is valid. Rendering WITH subtitles...")
             srt_escaped = full_srt_path.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
+            # 🌟 تنظیمات طلایی زیرنویس (سایز 14، باکس مشکی)
             style = "FontName=Vazir,FontSize=14,PrimaryColour=&H0000FFFF,OutlineColour=&H80000000,BorderStyle=3,BackColour=&H80000000,Outline=1,Shadow=0,MarginV=40,Alignment=2"
             
             filter_complex = f"{base_filter};[vid]subtitles={srt_escaped}:fontsdir=/home/runner/.fonts:force_style='{style}'[vout]"
