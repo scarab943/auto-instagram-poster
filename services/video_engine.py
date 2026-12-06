@@ -10,7 +10,6 @@ log = logging.getLogger(__name__)
 class VideoEngine:
     def __init__(self, tmp_dir):
         self.tmp_dir = tmp_dir
-        # 🌟 استفاده از مدل انتخابی کاربر
         log.info(f"Loading Whisper model: {Config.WHISPER_MODEL}")
         self.whisper_model = WhisperModel(Config.WHISPER_MODEL, device="cpu", compute_type="int8")
 
@@ -32,8 +31,8 @@ class VideoEngine:
             "--concurrent-fragments", "4", 
             "--socket-timeout", "30", 
             "--extractor-retries", "3", 
-            # 🌟 ترفند نهایی: نادیده گرفتن صفحه وب و استفاده از کلاینت‌های قوی برای دور زدن 403
-            "--extractor-args", f"youtube:player_client=tv_embedded,android_vr,ios;player_skip=webpage,configs;youtubepot-bgutilhttp:base_url={Config.PO_TOKEN_PROVIDER_URL}"
+            # 🌟 حذف player_skip و استفاده از کلاینت‌های پایدار موبایل
+            "--extractor-args", f"youtube:player_client=ios,mweb,android_vr;youtubepot-bgutilhttp:base_url={Config.PO_TOKEN_PROVIDER_URL}"
         ]
         
         if shutil.which("deno"): 
@@ -88,10 +87,8 @@ class VideoEngine:
         log.info("Rendering video...")
         output_path = str(self.tmp_dir / "full_subtitled.mp4")
         
-        # 🌟 بررسی اینکه آیا فایل زیرنویس وجود دارد و خالی نیست
         has_subtitles = os.path.exists(full_srt_path) and os.path.getsize(full_srt_path) > 0
         
-        # فیلتر پایه برای بلور کردن پس‌زمینه
         base_filter = (
             f"[0:v]split=2[orig1][orig2];"
             f"[orig1]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:3[bg];"
@@ -102,7 +99,6 @@ class VideoEngine:
         if has_subtitles:
             log.info("✅ Subtitle file is valid. Rendering WITH subtitles...")
             srt_escaped = full_srt_path.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
-            # 🌟 تنظیمات طلایی زیرنویس (سایز 14، باکس مشکی)
             style = "FontName=Vazir,FontSize=14,PrimaryColour=&H0000FFFF,OutlineColour=&H80000000,BorderStyle=3,BackColour=&H80000000,Outline=1,Shadow=0,MarginV=40,Alignment=2"
             
             filter_complex = f"{base_filter};[vid]subtitles={srt_escaped}:fontsdir=/home/runner/.fonts:force_style='{style}'[vout]"
