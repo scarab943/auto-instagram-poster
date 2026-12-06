@@ -114,9 +114,10 @@ jobs:
           echo "$HOME/.deno/bin" >> "$GITHUB_PATH"
 
       - name: Install python deps
-        run: |
-          pip install -U yt-dlp
-          pip install -r requirements.txt
+  run: |
+    # 🌟 نصب نسخه Nightly که جدیدترین فیکس‌ها رو داره
+    pip install -U --pre "yt-dlp[default]"
+    pip install -r requirements.txt
 
       - name: Install Vazir font
         run: |
