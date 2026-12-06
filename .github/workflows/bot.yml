@@ -138,8 +138,17 @@ jobs:
           warp-cli --accept-tos registration new || true
           warp-cli --accept-tos mode proxy || true
           warp-cli --accept-tos proxy port 40000 || true
+          
+          # اتصال اولیه
           warp-cli --accept-tos connect || true
           sleep 5
+          
+          # 🌟 ریست کردن اتصال برای گرفتن آی‌پی جدید و تمیز
+          warp-cli --accept-tos disconnect || true
+          sleep 2
+          warp-cli --accept-tos connect || true
+          sleep 5
+          
           curl -s --socks5-hostname 127.0.0.1:40000 -m 8 -o /dev/null https://www.google.com \
             && echo "WARP OK" || echo "WARP failed — will rely on cookies"
 
