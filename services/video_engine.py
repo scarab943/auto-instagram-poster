@@ -32,11 +32,8 @@ class VideoEngine:
             "--socket-timeout", "30", 
             "--extractor-retries", "3", 
             "--force-ipv4",     
-            "--no-cache-dir",   
-            # 🌟 ترفند: خود را به عنوان مرورگر واقعی سافاری جا زدن
-            "--user-agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Safari/605.1.15",
-            # 🌟 استفاده از کلاینت‌های ترکیبی
-            "--extractor-args", f"youtube:player_client=ios,android,web_safari;youtubepot-bgutilhttp:base_url={Config.PO_TOKEN_PROVIDER_URL}"
+            # 🌟 استفاده از کلاینت‌های استاندارد و پایدار
+            "--extractor-args", f"youtube:player_client=tv,ios,android_vr;youtubepot-bgutilhttp:base_url={Config.PO_TOKEN_PROVIDER_URL}"
         ]
         
         if shutil.which("deno"): 
@@ -47,9 +44,8 @@ class VideoEngine:
         if cookies_path.exists(): 
             base_args.extend(["--cookies", str(cookies_path)])
         
-        # 🌟 اجبار به دانلود فرمت‌های H.264 (avc1) که 403 نمی‌دن
+        # 🌟 تلاش با فرمت‌های ساده
         formats_to_try = [
-            "bv*[vcodec^=avc1][ext=mp4]+ba[ext=m4a]/b[ext=mp4]/best",
             "best[ext=mp4]/best",
             "18/22/17/36", 
             "bv*+ba/b", 
