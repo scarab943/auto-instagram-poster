@@ -32,8 +32,8 @@ class VideoEngine:
             "--socket-timeout", "30", 
             "--extractor-retries", "3", 
             "--force-ipv4",     
-            # 🌟 استفاده از کلاینت‌های استاندارد و پایدار
-            "--extractor-args", f"youtube:player_client=tv,ios,android_vr;youtubepot-bgutilhttp:base_url={Config.PO_TOKEN_PROVIDER_URL}"
+            # 🌟 استفاده از کلاینت‌های موبایل با توکن POT
+            "--extractor-args", f"youtube:player_client=android,mweb;youtubepot-bgutilhttp:base_url={Config.PO_TOKEN_PROVIDER_URL}"
         ]
         
         if shutil.which("deno"): 
@@ -44,7 +44,6 @@ class VideoEngine:
         if cookies_path.exists(): 
             base_args.extend(["--cookies", str(cookies_path)])
         
-        # 🌟 تلاش با فرمت‌های ساده
         formats_to_try = [
             "best[ext=mp4]/best",
             "18/22/17/36", 
