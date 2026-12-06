@@ -30,7 +30,7 @@ class VideoEngine:
             "--concurrent-fragments", "4", 
             "--socket-timeout", "30", 
             "--extractor-retries", "3", 
-            "--extractor-args", f"youtube:player_client=android_vr,ios;youtubepot-bgutilhttp:base_url={Config.PO_TOKEN_PROVIDER_URL}"
+            "--extractor-args", f"youtube:player_client=tv_embedded,android_vr,ios;youtubepot-bgutilhttp:base_url={Config.PO_TOKEN_PROVIDER_URL}"
         ]
         
         if shutil.which("deno"): 
