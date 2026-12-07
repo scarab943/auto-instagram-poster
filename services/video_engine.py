@@ -32,7 +32,6 @@ class VideoEngine:
             "--socket-timeout", "30", 
             "--extractor-retries", "3", 
             "--force-ipv4",     
-            # 🌟 استفاده از کلاینت‌های موبایل با توکن POT
             "--extractor-args", f"youtube:player_client=android,mweb;youtubepot-bgutilhttp:base_url={Config.PO_TOKEN_PROVIDER_URL}"
         ]
         
@@ -114,6 +113,7 @@ class VideoEngine:
             log.warning("⚠️ Subtitle file is empty or missing. Rendering WITHOUT subtitles...")
             filter_complex = f"{base_filter};[vid]copy[vout]"
 
+        # 🌟 رندر استاندارد و باکیفیت (بدون محدودیت رم)
         result = subprocess.run(
             ["ffmpeg", "-y", "-i", video_path, "-filter_complex", filter_complex, "-map", "[vout]", "-map", "0:a:0?", "-c:v", "libx264", "-preset", "fast", "-crf", "23", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", output_path], 
             capture_output=True, timeout=1800
