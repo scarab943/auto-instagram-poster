@@ -10,7 +10,7 @@ class TelegramClient:
         if Config.DRY_RUN or not Config.TELEGRAM_BOT_TOKEN or not Config.TELEGRAM_CHAT_ID:
             return
         
-        # 🌟 دور زدن پروکسی WARP برای ارسال به تلگرام (تا پیام‌ها ارسال بشن)
+        # 🌟 دور زدن پروکسی WARP برای ارسال به تلگرام
         session = requests.Session()
         session.trust_env = False
         
