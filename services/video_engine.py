@@ -107,15 +107,19 @@ class VideoEngine:
             log.info("✅ Subtitle file is valid. Rendering WITH subtitles...")
             srt_escaped = full_srt_path.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
             style = "FontName=Vazir,FontSize=14,PrimaryColour=&H0000FFFF,OutlineColour=&H80000000,BorderStyle=3,BackColour=&H80000000,Outline=1,Shadow=0,MarginV=40,Alignment=2"
-            
             filter_complex = f"{base_filter};[vid]subtitles={srt_escaped}:fontsdir=/home/runner/.fonts:force_style='{style}'[vout]"
         else:
             log.warning("⚠️ Subtitle file is empty or missing. Rendering WITHOUT subtitles...")
             filter_complex = f"{base_filter};[vid]copy[vout]"
 
-        # 🌟 رندر استاندارد و باکیفیت (بدون محدودیت رم)
+        # 🌟 مصرف رم و سی‌پی‌یو محدود شده تا سیستم کرش نکنه
         result = subprocess.run(
-            ["ffmpeg", "-y", "-i", video_path, "-filter_complex", filter_complex, "-map", "[vout]", "-map", "0:a:0?", "-c:v", "libx264", "-preset", "fast", "-crf", "23", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", output_path], 
+            ["ffmpeg", "-y", "-i", video_path, 
+             "-filter_complex", filter_complex, "-filter_complex_threads", "1", 
+             "-map", "[vout]", "-map", "0:a:0?", 
+             "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", 
+             "-threads", "2", 
+             "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", output_path], 
             capture_output=True, timeout=1800
         )
         
