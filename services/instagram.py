@@ -3,6 +3,7 @@ from pathlib import Path
 from instagrapi import Client
 from core.config import Config
 import logging
+
 log = logging.getLogger(__name__)
 
 class InstagramService:
@@ -18,7 +19,13 @@ class InstagramService:
 
         try:
             cl = Client()
-            # برای جلوگیری از بلاک شدن، درخواست لاگین با سشن
+            
+            # 🌟 تنظیم پروکسی WARP برای اینستاگرام (برای جلوگیری از بلاک شدن)
+            if Config.WARP_PROXY:
+                log.info(f"Setting proxy for Instagram: {Config.WARP_PROXY}")
+                cl.set_proxy(Config.WARP_PROXY)
+            
+            log.info("Logging into Instagram by sessionid...")
             cl.login_by_sessionid(Config.INSTAGRAM_SESSIONID)
             
             kwargs = {}
