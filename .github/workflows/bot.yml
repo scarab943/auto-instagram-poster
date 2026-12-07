@@ -159,7 +159,27 @@ jobs:
           curl -sf http://127.0.0.1:4416/ping && echo "POT OK" || echo "POT unavailable"
 
       - name: Run bot
-        run: python3 bot.py
+        # 🌟 ذخیره لاگ‌های خروجی در یک فایل
+        run: python3 bot.py 2>&1 | tee bot_run.log
+
+      - name: Send Failure Log to Telegram
+        # 🌟 این مرحله فقط زمانی اجرا میشه که مرحله قبلی (Run bot) خطا بده
+        if: failure()
+        run: |
+          if [ -f bot_run.log ]; then
+            # گرفتن ۵۰ خط آخر لاگ‌ها و ایمن کردن کاراکترهای خاص برای HTML
+            LOG_TAIL=$(tail -n 50 bot_run.log)
+            ESCAPED_LOG=$(echo "$LOG_TAIL" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')
+            MESSAGE="🚨 <b>CRITICAL: GITHUB ACTION FAILED</b> 🚨%0A%0A<b>Last 50 lines of log:</b>%0A<pre>${ESCAPED_LOG}</pre>"
+          else
+            MESSAGE="🚨 <b>CRITICAL: GITHUB ACTION FAILED</b> 🚨%0A%0A<i>No log file was generated. The process was likely killed instantly (OOM).</i>"
+          fi
+          
+          # ارسال پیام به تلگرام با استفاده از curl (بدون نیاز به پروکسی)
+          curl -s -X POST "https://api.telegram.org/bot${{ secrets.TELEGRAM_BOT_TOKEN }}/sendMessage" \
+            --data-urlencode "chat_id=${{ secrets.TELEGRAM_CHAT_ID }}" \
+            --data-urlencode "text=${MESSAGE}" \
+            --data-urlencode "parse_mode=HTML"
 
       - name: Persist state to 'state' branch
         if: always()
