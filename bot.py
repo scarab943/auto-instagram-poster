@@ -175,19 +175,20 @@ class BotOrchestrator:
                     
                 caption = f"{final_caption_text}\n\n{final_hashtags}"
 
-                subprocess.run(["ffmpeg", "-y", "-ss", str(part_start), "-i", processed_video, "-t", str(part_len), "-c:v", "libx264", "-preset", "fast", "-crf", "23", "-c:a", "aac", "-b:a", "128k", "-r", "30", "-movflags", "+faststart", raw_path], check=True, capture_output=True)
+                # 🌟 مصرف رم و سی‌پی‌یو در برش پارتیشن‌ها محدود شده
+                subprocess.run(["ffmpeg", "-y", "-ss", str(part_start), "-i", processed_video, "-t", str(part_len), "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-threads", "2", "-c:a", "aac", "-b:a", "128k", "-r", "30", "-movflags", "+faststart", raw_path], check=True, capture_output=True)
 
                 create_masterpiece_cover(best_cover_frame, gemini_data["cover_title_en"], p_num, num_parts, thumb_path)
 
                 intro_path = str(self.tmp_dir / "intro.mp4")
                 if not os.path.exists(intro_path):
                     Image.open(best_intro_frame).convert("RGB").resize((1080, 1920), Image.LANCZOS).save(str(self.tmp_dir / "intro.jpg"), "JPEG")
-                    subprocess.run(["ffmpeg", "-y", "-loop", "1", "-i", str(self.tmp_dir / "intro.jpg"), "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100", "-t", "1.0", "-r", "30", "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", intro_path], check=True, capture_output=True)
+                    subprocess.run(["ffmpeg", "-y", "-loop", "1", "-i", str(self.tmp_dir / "intro.jpg"), "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100", "-t", "1.0", "-r", "30", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", intro_path], check=True, capture_output=True)
 
                 concat_file = str(self.tmp_dir / f"concat_{p_num}.txt")
                 with open(concat_file, "w", encoding="utf-8") as f: f.write(f"file '{intro_path}'\nfile '{raw_path}'\n")
 
-                subprocess.run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_file, "-c:v", "libx264", "-preset", "fast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", final_path], check=True, capture_output=True)
+                subprocess.run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_file, "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", final_path], check=True, capture_output=True)
 
                 success = InstagramService.upload_reel(final_path, caption, thumb_path, p_num, num_parts)
                 
