@@ -36,7 +36,6 @@ class BotOrchestrator:
         log.info("Starting Auto Video Bot...")
         state = self.state_manager.load()
 
-        # 🌟 بررسی دستور توقف/فعال‌سازی از منوی گیت‌هاب
         if Config.BOT_STATUS == "متوقف":
             state["is_paused"] = True
             self.state_manager.save(state)
@@ -47,12 +46,10 @@ class BotOrchestrator:
             self.state_manager.save(state)
             log.info("▶️ وضعیت ربات به 'فعال' تغییر کرد. شروع پردازش...")
             
-        # 🌟 اگر ربات قبلاً متوقف شده بود (توسط کرون‌جاب چک می‌شود)
         if state.get("is_paused", False):
             log.info("⏸️ ربات در حالت توقف است. هیچ پستی ارسال نمی‌شود.")
             return
 
-        # 🌟 بررسی لینک ویدیوی خاص
         if Config.CUSTOM_VIDEO_URL:
             log.info(f"Custom video URL provided: {Config.CUSTOM_VIDEO_URL}")
             try:
@@ -149,7 +146,6 @@ class BotOrchestrator:
             if not parts_to_process: return
 
             for p_num in parts_to_process:
-                # چک مجدد برای اینکه اگر وسط کار متوقف شد، ادامه نده
                 if Config.BOT_STATUS == "متوقف": break
 
                 i = p_num - 1
