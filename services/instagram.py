@@ -20,7 +20,7 @@ class InstagramService:
         try:
             cl = Client()
             
-            # 🌟 تنظیم پروکسی WARP برای اینستاگرام (برای جلوگیری از بلاک شدن)
+            # 🌟 تنظیم پروکسی WARP برای اینستاگرام
             if Config.WARP_PROXY:
                 log.info(f"Setting proxy for Instagram: {Config.WARP_PROXY}")
                 cl.set_proxy(Config.WARP_PROXY)
