@@ -70,7 +70,11 @@ class VideoEngine:
         subprocess.run(["ffmpeg", "-y", "-i", video_path, "-vn", "-acodec", "pcm_s16le", "-ar", "16000", "-ac", "1", audio_path], check=True, capture_output=True)
         segments, _ = self.whisper_model.transcribe(audio_path, language="en", vad_filter=True, vad_parameters={"min_silence_duration_ms": 500, "speech_pad_ms": 200}, beam_size=5, condition_on_previous_text=False)
         res = [{"start": s.start, "end": s.end, "text": s.text.strip()} for s in segments]
+        
+        # 🌟 پاکسازی مدل Whisper از رم برای جلوگیری از کرش (OOM)
+        del self.whisper_model
         gc.collect()
+        
         return res
 
     # 🌟 تابع جدید: رندر زیرنویس و بلور فقط روی یک قطعه ۱۵۰ ثانیه‌ای
