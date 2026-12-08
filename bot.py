@@ -21,12 +21,11 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 log = logging.getLogger(__name__)
 
 def build_partial_srt(segments, part_start, part_end, output_path):
-    """ساخت فایل زیرنویس فقط برای یک قطعه خاص (برای کاهش مصرف رم)"""
+    """ساخت فایل زیرنویس فقط برای یک قطعه خاص"""
     with open(output_path, "w", encoding="utf-8") as f:
         idx = 1
         for seg in segments:
             if seg["end"] > part_start and seg["start"] < part_end:
-                # تنظیم زمان‌بندی نسبت به شروع قطعه
                 rel_start = max(0, seg["start"] - part_start)
                 rel_end = min(part_end - part_start, seg["end"] - part_start)
                 if rel_end > rel_start:
@@ -135,7 +134,9 @@ class BotOrchestrator:
             trans_segments = self.translator.translate_segments(merge_and_split_segments(eng_segments))
             trans_segments = merge_and_split_segments(trans_segments)
 
-            # گرفتن مدت زمان ویدیوی اصلی
+            # 🌟 لاگ جدید برای اینکه ببینیم از مرحله ترنسکرایب رد شدیم یا نه
+            log.info("✅ Transcription and translation finished. Preparing video parts...")
+
             duration = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", video_path], capture_output=True, text=True).stdout.strip())
 
             num_parts = existing_total_parts 
