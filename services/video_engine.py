@@ -112,12 +112,12 @@ class VideoEngine:
             log.warning("⚠️ Subtitle file is empty or missing. Rendering WITHOUT subtitles...")
             filter_complex = f"{base_filter};[vid]copy[vout]"
 
-        # 🌟 مصرف رم و سی‌پی‌یو محدود شده تا سیستم کرش نکنه
+        # 🌟 مصرف رم و سی‌پی‌یو محدود شده تا سیستم کرش نکنه (veryfast & threads 2)
         result = subprocess.run(
             ["ffmpeg", "-y", "-i", video_path, 
              "-filter_complex", filter_complex, "-filter_complex_threads", "1", 
              "-map", "[vout]", "-map", "0:a:0?", 
-             "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", 
+             "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", 
              "-threads", "2", 
              "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", output_path], 
             capture_output=True, timeout=1800
