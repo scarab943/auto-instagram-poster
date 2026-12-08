@@ -21,7 +21,6 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 log = logging.getLogger(__name__)
 
 def build_partial_srt(segments, part_start, part_end, output_path):
-    """ساخت فایل زیرنویس فقط برای یک قطعه خاص"""
     with open(output_path, "w", encoding="utf-8") as f:
         idx = 1
         for seg in segments:
@@ -134,14 +133,16 @@ class BotOrchestrator:
             trans_segments = self.translator.translate_segments(merge_and_split_segments(eng_segments))
             trans_segments = merge_and_split_segments(trans_segments)
 
-            # 🌟 لاگ جدید برای اینکه ببینیم از مرحله ترنسکرایب رد شدیم یا نه
             log.info("✅ Transcription and translation finished. Preparing video parts...")
 
             duration = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", video_path], capture_output=True, text=True).stdout.strip())
 
             num_parts = existing_total_parts 
             if num_parts <= 0 or (existing_source_duration > 0 and abs(duration - existing_source_duration) / max(existing_source_duration, 1) > 0.05):
-                num_parts = max(1, int(duration // Config.MAX_SEGMENT_DURATION) + (1 if duration % Config.MAX_SEGMENT_DURATION > 0 else 0))
+                # 🌟 محاسبه هوشمندانه: اگر باقیمانده کمتر از 15 ثانیه بود، پارت جدید نساز
+                remainder = duration % Config.MAX_SEGMENT_DURATION
+                num_parts = max(1, int(duration // Config.MAX_SEGMENT_DURATION) + (1 if remainder > 15 else 0))
+                
                 if is_custom:
                     state["custom_video"]["total_parts"] = num_parts
                     state["custom_video"]["current_part"] = 1
@@ -152,8 +153,9 @@ class BotOrchestrator:
                     state["source_duration"] = round(duration, 1)
                 target_part = 1
 
-            best_intro_frame = self.video_engine.get_best_frame(video_path)
-            best_cover_frame = self.video_engine.get_best_frame(video_path)
+            best_frame = self.video_engine.get_best_frame(video_path)
+            best_intro_frame = best_frame
+            best_cover_frame = best_frame
             
             parts_to_process = [p for p in range(target_part, target_part + Config.PARTS_PER_RUN) if p <= num_parts]
             if not parts_to_process: return
@@ -166,7 +168,16 @@ class BotOrchestrator:
                 part_end = min((i + 1) * Config.MAX_SEGMENT_DURATION, duration)
                 if i > 0: part_start = max(0, part_start - Config.OVERLAP_SECONDS)
                 part_len = part_end - part_start
-                if part_len < 10 and p_num == num_parts: break
+                
+                # 🌟 اگر پارت آخر خیلی کوتاه بود، ویدیو رو تموم شده حساب کن و برو بعدی
+                if part_len < 10 and p_num == num_parts:
+                    log.info(f"⚠️ Part {p_num} is too short ({part_len:.1f}s). Marking video as finished.")
+                    if is_custom:
+                        state["custom_video"]["current_part"] = num_parts + 1
+                    else:
+                        state["current_part"] = num_parts + 1
+                    self.state_manager.save(state)
+                    break
 
                 log.info(f"🎬 Processing Part {p_num}/{num_parts}...")
                 raw_part_path = str(self.tmp_dir / f"raw_part_{p_num}.mp4")
@@ -175,16 +186,11 @@ class BotOrchestrator:
                 final_path = str(self.tmp_dir / f"final_{p_num}.mp4")
                 thumb_path = str(self.tmp_dir / f"thumb_{p_num}.jpg")
 
-                # ۱. برش ویدیوی اصلی به قطعه (بدون زیرنویس)
                 subprocess.run(["ffmpeg", "-y", "-ss", str(part_start), "-i", video_path, "-t", str(part_len), "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-threads", "2", "-c:a", "aac", "-b:a", "128k", "-r", "30", "-movflags", "+faststart", raw_part_path], check=True, capture_output=True)
 
-                # ۲. ساخت زیرنویس موقت برای همین قطعه
                 build_partial_srt(trans_segments, part_start, part_end, part_srt_path)
-
-                # ۳. رندر زیرنویس و بلور روی قطعه (مصرف رم بسیار کم)
                 self.video_engine.process_part_video(raw_part_path, part_srt_path, processed_part_path)
 
-                # ۴. تولید کپشن
                 part_text = " ".join([s["text"] for s in trans_segments if s["end"] > part_start and s["start"] < part_end])
                 gemini_data = self.gemini.generate_light_post_data(video["title"], part_text)
                 
@@ -200,10 +206,8 @@ class BotOrchestrator:
                     
                 caption = f"{final_caption_text}\n\n{final_hashtags}"
 
-                # ۵. ساخت کاور
                 create_masterpiece_cover(best_cover_frame, gemini_data["cover_title_en"], p_num, num_parts, thumb_path)
 
-                # ۶. اینترو و چسباندن
                 intro_path = str(self.tmp_dir / "intro.mp4")
                 if not os.path.exists(intro_path):
                     Image.open(best_intro_frame).convert("RGB").resize((1080, 1920), Image.LANCZOS).save(str(self.tmp_dir / "intro.jpg"), "JPEG")
@@ -214,7 +218,6 @@ class BotOrchestrator:
 
                 subprocess.run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_file, "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", final_path], check=True, capture_output=True)
 
-                # ۷. آپلود
                 success = InstagramService.upload_reel(final_path, caption, thumb_path, p_num, num_parts)
                 
                 if success and not Config.DRY_RUN:
