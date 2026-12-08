@@ -20,6 +20,24 @@ from utils.media_utils import create_masterpiece_cover, build_full_srt, merge_an
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 log = logging.getLogger(__name__)
 
+def build_partial_srt(segments, part_start, part_end, output_path):
+    """ساخت فایل زیرنویس فقط برای یک قطعه خاص (برای کاهش مصرف رم)"""
+    with open(output_path, "w", encoding="utf-8") as f:
+        idx = 1
+        for seg in segments:
+            if seg["end"] > part_start and seg["start"] < part_end:
+                # تنظیم زمان‌بندی نسبت به شروع قطعه
+                rel_start = max(0, seg["start"] - part_start)
+                rel_end = min(part_end - part_start, seg["end"] - part_start)
+                if rel_end > rel_start:
+                    f.write(f"{idx}\n{format_time(rel_start)} --> {format_time(rel_end)}\n{seg['text']}\n\n")
+                    idx += 1
+
+def format_time(seconds):
+    if seconds < 0: seconds = 0
+    ms = int((seconds - int(seconds)) * 1000)
+    return f"{int(seconds)//3600:02d}:{int(seconds)//60%60:02d}:{int(seconds)%60:02d},{ms:03d}"
+
 class BotOrchestrator:
     def __init__(self):
         self.tmp_dir = Path(tempfile.mkdtemp(prefix="auto_bot_"))
@@ -39,7 +57,7 @@ class BotOrchestrator:
         if Config.BOT_STATUS == "متوقف":
             state["is_paused"] = True
             self.state_manager.save(state)
-            log.info("⏸️ وضعیت ربات به 'متوقف' تغییر کرد. ربات خاموش می‌شود.")
+            log.info("⏸️ وضعیت ربات به 'متوقف' تغییر کرد.")
             return
         elif Config.BOT_STATUS == "فعال":
             state["is_paused"] = False
@@ -47,16 +65,13 @@ class BotOrchestrator:
             log.info("▶️ وضعیت ربات به 'فعال' تغییر کرد. شروع پردازش...")
             
         if state.get("is_paused", False):
-            log.info("⏸️ ربات در حالت توقف است. هیچ پستی ارسال نمی‌شود.")
+            log.info("⏸️ ربات در حالت توقف است.")
             return
 
         if Config.CUSTOM_VIDEO_URL:
             log.info(f"Custom video URL provided: {Config.CUSTOM_VIDEO_URL}")
             try:
-                res = subprocess.run(
-                    ["yt-dlp", "--print", "%(id)s|%(title)s|%(duration)s", Config.CUSTOM_VIDEO_URL], 
-                    capture_output=True, text=True, check=True
-                )
+                res = subprocess.run(["yt-dlp", "--print", "%(id)s|%(title)s|%(duration)s", Config.CUSTOM_VIDEO_URL], capture_output=True, text=True, check=True)
                 parts = res.stdout.strip().split("|")
                 if len(parts) == 3:
                     state["custom_video"] = {
@@ -79,7 +94,7 @@ class BotOrchestrator:
             log.info(f"🎯 Processing CUSTOM video: {video['title']}")
         else:
             if is_custom or (state.get("custom_video") and state["custom_video"]["current_part"] > state["custom_video"]["total_parts"]):
-                log.info("✅ Custom video completely processed. Clearing from state...")
+                log.info("✅ Custom video completely processed.")
                 state["custom_video"] = None
                 self.state_manager.save(state)
 
@@ -120,11 +135,8 @@ class BotOrchestrator:
             trans_segments = self.translator.translate_segments(merge_and_split_segments(eng_segments))
             trans_segments = merge_and_split_segments(trans_segments)
 
-            full_srt_path = str(self.tmp_dir / "full.srt")
-            build_full_srt(trans_segments, full_srt_path)
-            processed_video = self.video_engine.process_full_video(video_path, full_srt_path)
-
-            duration = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", processed_video], capture_output=True, text=True).stdout.strip())
+            # گرفتن مدت زمان ویدیوی اصلی
+            duration = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", video_path], capture_output=True, text=True).stdout.strip())
 
             num_parts = existing_total_parts 
             if num_parts <= 0 or (existing_source_duration > 0 and abs(duration - existing_source_duration) / max(existing_source_duration, 1) > 0.05):
@@ -139,7 +151,7 @@ class BotOrchestrator:
                     state["source_duration"] = round(duration, 1)
                 target_part = 1
 
-            best_intro_frame = self.video_engine.get_best_frame(processed_video)
+            best_intro_frame = self.video_engine.get_best_frame(video_path)
             best_cover_frame = self.video_engine.get_best_frame(video_path)
             
             parts_to_process = [p for p in range(target_part, target_part + Config.PARTS_PER_RUN) if p <= num_parts]
@@ -155,12 +167,24 @@ class BotOrchestrator:
                 part_len = part_end - part_start
                 if part_len < 10 and p_num == num_parts: break
 
-                raw_path = str(self.tmp_dir / f"raw_{p_num}.mp4")
+                log.info(f"🎬 Processing Part {p_num}/{num_parts}...")
+                raw_part_path = str(self.tmp_dir / f"raw_part_{p_num}.mp4")
+                part_srt_path = str(self.tmp_dir / f"part_{p_num}.srt")
+                processed_part_path = str(self.tmp_dir / f"processed_part_{p_num}.mp4")
                 final_path = str(self.tmp_dir / f"final_{p_num}.mp4")
                 thumb_path = str(self.tmp_dir / f"thumb_{p_num}.jpg")
 
+                # ۱. برش ویدیوی اصلی به قطعه (بدون زیرنویس)
+                subprocess.run(["ffmpeg", "-y", "-ss", str(part_start), "-i", video_path, "-t", str(part_len), "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-threads", "2", "-c:a", "aac", "-b:a", "128k", "-r", "30", "-movflags", "+faststart", raw_part_path], check=True, capture_output=True)
+
+                # ۲. ساخت زیرنویس موقت برای همین قطعه
+                build_partial_srt(trans_segments, part_start, part_end, part_srt_path)
+
+                # ۳. رندر زیرنویس و بلور روی قطعه (مصرف رم بسیار کم)
+                self.video_engine.process_part_video(raw_part_path, part_srt_path, processed_part_path)
+
+                # ۴. تولید کپشن
                 part_text = " ".join([s["text"] for s in trans_segments if s["end"] > part_start and s["start"] < part_end])
-                
                 gemini_data = self.gemini.generate_light_post_data(video["title"], part_text)
                 
                 if Config.CUSTOM_CAPTION:
@@ -175,21 +199,21 @@ class BotOrchestrator:
                     
                 caption = f"{final_caption_text}\n\n{final_hashtags}"
 
-                # 🌟 مصرف رم و سی‌پی‌یو در برش پارتیشن‌ها محدود شده (veryfast & threads 2)
-                subprocess.run(["ffmpeg", "-y", "-ss", str(part_start), "-i", processed_video, "-t", str(part_len), "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-threads", "2", "-c:a", "aac", "-b:a", "128k", "-r", "30", "-movflags", "+faststart", raw_path], check=True, capture_output=True)
-
+                # ۵. ساخت کاور
                 create_masterpiece_cover(best_cover_frame, gemini_data["cover_title_en"], p_num, num_parts, thumb_path)
 
+                # ۶. اینترو و چسباندن
                 intro_path = str(self.tmp_dir / "intro.mp4")
                 if not os.path.exists(intro_path):
                     Image.open(best_intro_frame).convert("RGB").resize((1080, 1920), Image.LANCZOS).save(str(self.tmp_dir / "intro.jpg"), "JPEG")
                     subprocess.run(["ffmpeg", "-y", "-loop", "1", "-i", str(self.tmp_dir / "intro.jpg"), "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100", "-t", "1.0", "-r", "30", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", intro_path], check=True, capture_output=True)
 
                 concat_file = str(self.tmp_dir / f"concat_{p_num}.txt")
-                with open(concat_file, "w", encoding="utf-8") as f: f.write(f"file '{intro_path}'\nfile '{raw_path}'\n")
+                with open(concat_file, "w", encoding="utf-8") as f: f.write(f"file '{intro_path}'\nfile '{processed_part_path}'\n")
 
                 subprocess.run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_file, "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", final_path], check=True, capture_output=True)
 
+                # ۷. آپلود
                 success = InstagramService.upload_reel(final_path, caption, thumb_path, p_num, num_parts)
                 
                 if success and not Config.DRY_RUN:
@@ -207,7 +231,7 @@ class BotOrchestrator:
 
             if is_custom:
                 if state["custom_video"]["current_part"] > state["custom_video"]["total_parts"] and not Config.DRY_RUN:
-                    log.info("✅ Custom video completely finished! Will return to main queue next run.")
+                    log.info("✅ Custom video completely finished!")
             else:
                 if state["current_part"] > state["total_parts"] and not Config.DRY_RUN:
                     state["queue_index"] += 1
