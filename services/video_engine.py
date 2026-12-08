@@ -43,12 +43,7 @@ class VideoEngine:
         if cookies_path.exists(): 
             base_args.extend(["--cookies", str(cookies_path)])
         
-        formats_to_try = [
-            "best[ext=mp4]/best",
-            "18/22/17/36", 
-            "bv*+ba/b", 
-            "worst"
-        ]
+        formats_to_try = ["best[ext=mp4]/best", "18/22/17/36", "bv*+ba/b", "worst"]
         
         for fmt in formats_to_try:
             cmd = ["yt-dlp", "-f", fmt] + base_args + [f"https://www.youtube.com/watch?v={video_id}"]
@@ -63,9 +58,7 @@ class VideoEngine:
                             return str(f)
                 else:
                     log.error(f"❌ yt-dlp failed for format {fmt}. Return code: {r.returncode}")
-                    if r.stderr:
-                        log.error(f"Error output:\n{r.stderr[:1000]}")
-                        
+                    if r.stderr: log.error(f"Error output:\n{r.stderr[:1000]}")
             except Exception as e:
                 log.error(f"❌ yt-dlp exception for format {fmt}: {e}")
                 
@@ -74,27 +67,17 @@ class VideoEngine:
     def extract_and_transcribe(self, video_path):
         log.info("Extracting audio and transcribing...")
         audio_path = str(self.tmp_dir / "audio.wav")
-        subprocess.run(
-            ["ffmpeg", "-y", "-i", video_path, "-vn", "-acodec", "pcm_s16le", "-ar", "16000", "-ac", "1", audio_path], 
-            check=True, capture_output=True
-        )
-        segments, _ = self.whisper_model.transcribe(
-            audio_path, 
-            language="en", 
-            vad_filter=True, 
-            vad_parameters={"min_silence_duration_ms": 500, "speech_pad_ms": 200}, 
-            beam_size=5, 
-            condition_on_previous_text=False
-        )
+        subprocess.run(["ffmpeg", "-y", "-i", video_path, "-vn", "-acodec", "pcm_s16le", "-ar", "16000", "-ac", "1", audio_path], check=True, capture_output=True)
+        segments, _ = self.whisper_model.transcribe(audio_path, language="en", vad_filter=True, vad_parameters={"min_silence_duration_ms": 500, "speech_pad_ms": 200}, beam_size=5, condition_on_previous_text=False)
         res = [{"start": s.start, "end": s.end, "text": s.text.strip()} for s in segments]
         gc.collect()
         return res
 
-    def process_full_video(self, video_path, full_srt_path):
-        log.info("Rendering video...")
-        output_path = str(self.tmp_dir / "full_subtitled.mp4")
+    # 🌟 تابع جدید: رندر زیرنویس و بلور فقط روی یک قطعه ۱۵۰ ثانیه‌ای
+    def process_part_video(self, raw_part_path, part_srt_path, output_path):
+        log.info(f"Rendering subtitles on part...")
         
-        has_subtitles = os.path.exists(full_srt_path) and os.path.getsize(full_srt_path) > 0
+        has_subtitles = os.path.exists(part_srt_path) and os.path.getsize(part_srt_path) > 0
         
         base_filter = (
             f"[0:v]split=2[orig1][orig2];"
@@ -104,22 +87,14 @@ class VideoEngine:
         )
 
         if has_subtitles:
-            log.info("✅ Subtitle file is valid. Rendering WITH subtitles...")
-            srt_escaped = full_srt_path.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
+            srt_escaped = part_srt_path.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
             style = "FontName=Vazir,FontSize=14,PrimaryColour=&H0000FFFF,OutlineColour=&H80000000,BorderStyle=3,BackColour=&H80000000,Outline=1,Shadow=0,MarginV=40,Alignment=2"
             filter_complex = f"{base_filter};[vid]subtitles={srt_escaped}:fontsdir=/home/runner/.fonts:force_style='{style}'[vout]"
         else:
-            log.warning("⚠️ Subtitle file is empty or missing. Rendering WITHOUT subtitles...")
             filter_complex = f"{base_filter};[vid]copy[vout]"
 
-        # 🌟 مصرف رم و سی‌پی‌یو محدود شده تا سیستم کرش نکنه (veryfast & threads 2)
         result = subprocess.run(
-            ["ffmpeg", "-y", "-i", video_path, 
-             "-filter_complex", filter_complex, "-filter_complex_threads", "1", 
-             "-map", "[vout]", "-map", "0:a:0?", 
-             "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", 
-             "-threads", "2", 
-             "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", output_path], 
+            ["ffmpeg", "-y", "-i", raw_part_path, "-filter_complex", filter_complex, "-map", "[vout]", "-map", "0:a:0?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-threads", "2", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", output_path], 
             capture_output=True, timeout=1800
         )
         
@@ -130,28 +105,16 @@ class VideoEngine:
         return output_path
 
     def get_best_frame(self, video_path):
-        try: 
-            import cv2
-        except ImportError: 
-            cv2 = None
-            
-        res = subprocess.run(
-            ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", video_path], 
-            capture_output=True, text=True
-        )
-        try: 
-            duration = float(res.stdout.strip())
-        except: 
-            duration = 10.0
-            
+        try: import cv2
+        except ImportError: cv2 = None
+        res = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", video_path], capture_output=True, text=True)
+        try: duration = float(res.stdout.strip())
+        except: duration = 10.0
         best_score, best_frame_path = -1, None
         for i in range(1, 10):
             seek = (duration / 10) * i
             frame_path = str(self.tmp_dir / f"frame_test_{i}.jpg")
-            subprocess.run(
-                ["ffmpeg", "-y", "-ss", str(seek), "-i", video_path, "-vframes", "1", "-q:v", "2", frame_path], 
-                check=True, capture_output=True
-            )
+            subprocess.run(["ffmpeg", "-y", "-ss", str(seek), "-i", video_path, "-vframes", "1", "-q:v", "2", frame_path], check=True, capture_output=True)
             if os.path.exists(frame_path) and cv2 is not None:
                 img = cv2.imread(frame_path)
                 if img is not None:
