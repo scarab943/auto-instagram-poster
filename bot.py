@@ -175,8 +175,8 @@ class BotOrchestrator:
                     
                 caption = f"{final_caption_text}\n\n{final_hashtags}"
 
-                # 🌟 مصرف رم و سی‌پی‌یو در برش پارتیشن‌ها محدود شده
-                subprocess.run(["ffmpeg", "-y", "-ss", str(part_start), "-i", processed_video, "-t", str(part_len), "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-threads", "2", "-c:a", "aac", "-b:a", "128k", "-r", "30", "-movflags", "+faststart", raw_path], check=True, capture_output=True)
+                # 🌟 مصرف رم و سی‌پی‌یو در برش پارتیشن‌ها محدود شده (veryfast & threads 2)
+                subprocess.run(["ffmpeg", "-y", "-ss", str(part_start), "-i", processed_video, "-t", str(part_len), "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-threads", "2", "-c:a", "aac", "-b:a", "128k", "-r", "30", "-movflags", "+faststart", raw_path], check=True, capture_output=True)
 
                 create_masterpiece_cover(best_cover_frame, gemini_data["cover_title_en"], p_num, num_parts, thumb_path)
 
@@ -188,7 +188,7 @@ class BotOrchestrator:
                 concat_file = str(self.tmp_dir / f"concat_{p_num}.txt")
                 with open(concat_file, "w", encoding="utf-8") as f: f.write(f"file '{intro_path}'\nfile '{raw_path}'\n")
 
-                subprocess.run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_file, "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", final_path], check=True, capture_output=True)
+                subprocess.run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_file, "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", final_path], check=True, capture_output=True)
 
                 success = InstagramService.upload_reel(final_path, caption, thumb_path, p_num, num_parts)
                 
