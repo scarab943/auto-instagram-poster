@@ -15,7 +15,7 @@ from services.video_engine import VideoEngine
 from services.gemini import GeminiService
 from services.instagram import InstagramService
 from services.telegram import TelegramClient
-from utils.media_utils import create_masterpiece_cover, build_full_srt, merge_and_split_segments
+from utils.media_utils import create_masterpiece_cover, build_full_srt, merge_and_split_segments, create_carousel_images
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 log = logging.getLogger(__name__)
@@ -92,7 +92,6 @@ class BotOrchestrator:
             log.info(f"🎯 Processing CUSTOM video: {video['title']}")
         else:
             if is_custom or (state.get("custom_video") and state["custom_video"]["current_part"] > state["custom_video"]["total_parts"]):
-                log.info("✅ Custom video completely processed.")
                 state["custom_video"] = None
                 self.state_manager.save(state)
 
@@ -133,30 +132,49 @@ class BotOrchestrator:
             trans_segments = self.translator.translate_segments(merge_and_split_segments(eng_segments))
             trans_segments = merge_and_split_segments(trans_segments)
 
-            log.info("✅ Transcription and translation finished. Preparing video parts...")
-
             duration = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", video_path], capture_output=True, text=True).stdout.strip())
 
-            num_parts = existing_total_parts 
-            if num_parts <= 0 or (existing_source_duration > 0 and abs(duration - existing_source_duration) / max(existing_source_duration, 1) > 0.05):
-                # 🌟 محاسبه هوشمندانه: اگر باقیمانده کمتر از 15 ثانیه بود، پارت جدید نساز
-                remainder = duration % Config.MAX_SEGMENT_DURATION
-                num_parts = max(1, int(duration // Config.MAX_SEGMENT_DURATION) + (1 if remainder > 15 else 0))
-                
-                if is_custom:
-                    state["custom_video"]["total_parts"] = num_parts
-                    state["custom_video"]["current_part"] = 1
-                    state["custom_video"]["source_duration"] = round(duration, 1)
-                else:
-                    state["total_parts"] = num_parts
-                    state["current_part"] = 1
-                    state["source_duration"] = round(duration, 1)
-                target_part = 1
+            remainder = duration % Config.MAX_SEGMENT_DURATION
+            if remainder > 0 and remainder <= 20:
+                num_parts = int(duration // Config.MAX_SEGMENT_DURATION)
+            else:
+                num_parts = int(duration // Config.MAX_SEGMENT_DURATION) + (1 if remainder > 0 else 0)
+            num_parts = max(1, num_parts)
+            
+            if is_custom:
+                state["custom_video"]["total_parts"] = num_parts
+                state["custom_video"]["source_duration"] = round(duration, 1)
+            else:
+                state["total_parts"] = num_parts
+                state["source_duration"] = round(duration, 1)
 
             best_frame = self.video_engine.get_best_frame(video_path)
             best_intro_frame = best_frame
             best_cover_frame = best_frame
-            
+
+            # 🌟 حالت فقط کروسل
+            if Config.PARTS_PER_RUN == 0:
+                if Config.CAROUSEL_ENABLED:
+                    log.info("🎠 Mode: Carousel Only. Skipping Reels.")
+                    full_text = " ".join([s["text"] for s in trans_segments])
+                    carousel_data = self.gemini.generate_carousel_data(video["title"], full_text)
+                    carousel_paths = create_carousel_images(carousel_data, self.tmp_dir)
+                    
+                    caption = f"🎬 {title_fa}\n\n{carousel_data['hook_title']}\n\n#انگیزشی #موفقیت #motivation #success #اسکرول"
+                    success = InstagramService.upload_carousel(carousel_paths, caption)
+                    
+                    if success and not Config.DRY_RUN:
+                        state["queue_index"] += 1
+                        state["current_part"] = 1
+                        state["total_parts"] = 0
+                        state["source_duration"] = 0
+                        self.state_manager.save(state)
+                        TelegramClient.send_text("✅ پست کروسل با موفقیت ارسال شد (حالت فقط کروسل).")
+                else:
+                    log.warning("⚠️ PARTS_PER_RUN is 0 and CAROUSEL_ENABLED is false. Nothing to do.")
+                return
+
+            # 🌟 حالت ریلز
             parts_to_process = [p for p in range(target_part, target_part + Config.PARTS_PER_RUN) if p <= num_parts]
             if not parts_to_process: return
 
@@ -169,14 +187,11 @@ class BotOrchestrator:
                 if i > 0: part_start = max(0, part_start - Config.OVERLAP_SECONDS)
                 part_len = part_end - part_start
                 
-                # 🌟 اگر پارت آخر خیلی کوتاه بود، ویدیو رو تموم شده حساب کن و برو بعدی
                 if part_len < 10 and p_num == num_parts:
-                    log.info(f"⚠️ Part {p_num} is too short ({part_len:.1f}s). Marking video as finished.")
-                    if is_custom:
-                        state["custom_video"]["current_part"] = num_parts + 1
-                    else:
-                        state["current_part"] = num_parts + 1
-                    self.state_manager.save(state)
+                    if not Config.DRY_RUN:
+                        if is_custom: state["custom_video"]["current_part"] = num_parts + 1
+                        else: state["current_part"] = num_parts + 1
+                        self.state_manager.save(state)
                     break
 
                 log.info(f"🎬 Processing Part {p_num}/{num_parts}...")
@@ -194,15 +209,11 @@ class BotOrchestrator:
                 part_text = " ".join([s["text"] for s in trans_segments if s["end"] > part_start and s["start"] < part_end])
                 gemini_data = self.gemini.generate_light_post_data(video["title"], part_text)
                 
-                if Config.CUSTOM_CAPTION:
-                    final_caption_text = Config.CUSTOM_CAPTION
-                else:
-                    final_caption_text = f"🎬 {title_fa}\n\n{gemini_data['summary_fa']}"
+                if Config.CUSTOM_CAPTION: final_caption_text = Config.CUSTOM_CAPTION
+                else: final_caption_text = f"🎬 {title_fa}\n\n{gemini_data['summary_fa']}"
                     
-                if Config.CUSTOM_HASHTAGS:
-                    final_hashtags = Config.CUSTOM_HASHTAGS
-                else:
-                    final_hashtags = f"{Config.FIXED_HASHTAGS_FA} {Config.FIXED_HASHTAGS_EN} {gemini_data['hashtag_fa']}"
+                if Config.CUSTOM_HASHTAGS: final_hashtags = Config.CUSTOM_HASHTAGS
+                else: final_hashtags = f"{Config.FIXED_HASHTAGS_FA} {Config.FIXED_HASHTAGS_EN} {gemini_data['hashtag_fa']}"
                     
                 caption = f"{final_caption_text}\n\n{final_hashtags}"
 
@@ -222,26 +233,34 @@ class BotOrchestrator:
                 
                 if success and not Config.DRY_RUN:
                     state["stats"]["success"] += 1
-                    if is_custom:
-                        state["custom_video"]["current_part"] = p_num + 1
-                    else:
-                        state["current_part"] = p_num + 1
+                    if is_custom: state["custom_video"]["current_part"] = p_num + 1
+                    else: state["current_part"] = p_num + 1
                     self.state_manager.save(state)
                     TelegramClient.send_text(f"✅ قسمت {p_num} با موفقیت در اینستاگرام پست شد.")
-                else:
-                    TelegramClient.send_text(f"❌ خطا در پست قسمت {p_num} در اینستاگرام.")
 
                 if p_num != parts_to_process[-1]: time.sleep(30)
 
-            if is_custom:
-                if state["custom_video"]["current_part"] > state["custom_video"]["total_parts"] and not Config.DRY_RUN:
-                    log.info("✅ Custom video completely finished!")
-            else:
-                if state["current_part"] > state["total_parts"] and not Config.DRY_RUN:
-                    state["queue_index"] += 1
-                    state["current_part"] = 1
-                    state["total_parts"] = 0
-                    state["source_duration"] = 0
+            # 🌟 اگر ویدیو تموم شد و کروسل فعال بود، کروسل رو بذار
+            if state.get("current_part", 1) > state["total_parts"] or (is_custom and state["custom_video"]["current_part"] > state["custom_video"]["total_parts"]):
+                if not Config.DRY_RUN:
+                    if Config.CAROUSEL_ENABLED:
+                        log.info("🎠 Video finished. Generating Carousel...")
+                        full_text = " ".join([s["text"] for s in trans_segments])
+                        carousel_data = self.gemini.generate_carousel_data(video["title"], full_text)
+                        
+                        carousel_paths = create_carousel_images(carousel_data, self.tmp_dir)
+                        
+                        caption = f"🎬 {title_fa}\n\n{carousel_data['hook_title']}\n\n#انگیزشی #موفقیت #motivation #success #اسکرول"
+                        InstagramService.upload_carousel(carousel_paths, caption)
+                        TelegramClient.send_text("✅ پست کروسل پایانی با موفقیت ارسال شد.")
+
+                    if is_custom:
+                        state["custom_video"] = None
+                    else:
+                        state["queue_index"] += 1
+                        state["current_part"] = 1
+                        state["total_parts"] = 0
+                        state["source_duration"] = 0
                     self.state_manager.save(state)
 
         except Exception as e:
