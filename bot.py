@@ -170,6 +170,9 @@ class BotOrchestrator:
                         state["source_duration"] = 0
                         self.state_manager.save(state)
                         TelegramClient.send_text("✅ پست کروسل با موفقیت ارسال شد (حالت فقط کروسل).")
+                    elif not success:
+                        # 🌟 ارسال خطا به تلگرام برای دیباگ
+                        TelegramClient.send_text("❌ خطا در آپلود پست کروسل. لطفاً لاگ‌های گیت‌هاب را بررسی کنید.")
                 else:
                     log.warning("⚠️ PARTS_PER_RUN is 0 and CAROUSEL_ENABLED is false. Nothing to do.")
                 return
@@ -237,6 +240,8 @@ class BotOrchestrator:
                     else: state["current_part"] = p_num + 1
                     self.state_manager.save(state)
                     TelegramClient.send_text(f"✅ قسمت {p_num} با موفقیت در اینستاگرام پست شد.")
+                elif not success and not Config.DRY_RUN:
+                    TelegramClient.send_text(f"❌ خطا در پست ریلز قسمت {p_num}.")
 
                 if p_num != parts_to_process[-1]: time.sleep(30)
 
@@ -251,8 +256,13 @@ class BotOrchestrator:
                         carousel_paths = create_carousel_images(carousel_data, self.tmp_dir)
                         
                         caption = f"🎬 {title_fa}\n\n{carousel_data['hook_title']}\n\n#انگیزشی #موفقیت #motivation #success #اسکرول"
-                        InstagramService.upload_carousel(carousel_paths, caption)
-                        TelegramClient.send_text("✅ پست کروسل پایانی با موفقیت ارسال شد.")
+                        success = InstagramService.upload_carousel(carousel_paths, caption)
+                        
+                        if success:
+                            TelegramClient.send_text("✅ پست کروسل پایانی با موفقیت ارسال شد.")
+                        else:
+                            # 🌟 ارسال خطا به تلگرام
+                            TelegramClient.send_text("❌ خطا در آپلود پست کروسل پایانی. لطفاً لاگ‌های گیت‌هاب را بررسی کنید.")
 
                     if is_custom:
                         state["custom_video"] = None
