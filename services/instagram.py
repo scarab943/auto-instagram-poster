@@ -10,8 +10,10 @@ class InstagramService:
     @staticmethod
     def _get_client():
         cl = Client()
-        if Config.WARP_PROXY:
-            cl.set_proxy(Config.WARP_PROXY)
+        # 🌟 برای اینستاگرام از پروکسی WARP استفاده نمی‌کنیم (چون اینستاگرام به WARP خیلی حساسه)
+        # cl.set_proxy(Config.WARP_PROXY) 
+        
+        log.info("Logging into Instagram by sessionid...")
         cl.login_by_sessionid(Config.INSTAGRAM_SESSIONID)
         return cl
 
