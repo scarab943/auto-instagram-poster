@@ -9,16 +9,14 @@ class Config:
     YOUTUBE_COOKIES = os.getenv("YOUTUBE_COOKIES", "").strip()
     GEMINI_KEYS = [os.getenv(f"GEMINI_KEY_{i}") for i in range(1, 5) if os.getenv(f"GEMINI_KEY_{i}")]
     
-    # 🌟 وضعیت ربات (فعال / متوقف)
     BOT_STATUS = os.getenv("BOT_STATUS", "فعال").strip()
-    
     DRY_RUN = os.getenv("DRY_RUN", "false").lower() == "true"
-    PARTS_PER_RUN = max(1, int(os.getenv("PARTS_PER_RUN", "2")))
+    PARTS_PER_RUN = max(0, int(os.getenv("PARTS_PER_RUN", "2")))
+    CAROUSEL_ENABLED = os.getenv("CAROUSEL_ENABLED", "true").lower() == "true"
     
     WHISPER_MODEL = os.getenv("WHISPER_MODEL", "small.en").strip()
     VIDEO_INDEX = os.getenv("VIDEO_INDEX", "").strip()
     CUSTOM_VIDEO_URL = os.getenv("CUSTOM_VIDEO_URL", "").strip()
-    
     CUSTOM_CAPTION = os.getenv("CUSTOM_CAPTION", "").strip()
     CUSTOM_HASHTAGS = os.getenv("CUSTOM_HASHTAGS", "").strip()
 
