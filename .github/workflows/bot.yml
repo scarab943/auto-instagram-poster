@@ -11,14 +11,18 @@ on:
         options: ['فعال', 'متوقف']
         default: 'فعال'
       dry_run:
-        description: 'حالت تست (بدون پست کردن در اینستاگرام)'
+        description: 'حالت تست (بدون پست کردن)'
         type: boolean
         default: false
       parts_per_run:
-        description: 'تعداد پست در هر بار اجرا'
+        description: 'تعداد ریلز در هر اجرا (0 = فقط کروسل)'
         type: choice
-        options: ['1', '2', '3', '4']
+        options: ['0', '1', '2', '3', '4']
         default: '2'
+      carousel_enabled:
+        description: 'فعال‌سازی پست کروسل (اسکرول)'
+        type: boolean
+        default: true
       whisper_model:
         description: 'مدل تبدیل صدا به متن (Whisper)'
         type: choice
@@ -68,6 +72,7 @@ jobs:
       BOT_STATUS:            ${{ github.event.inputs.bot_status || 'فعال' }}
       DRY_RUN:               ${{ github.event.inputs.dry_run || 'false' }}
       PARTS_PER_RUN:         ${{ github.event.inputs.parts_per_run || '2' }}
+      CAROUSEL_ENABLED:      ${{ github.event.inputs.carousel_enabled || 'true' }}
       WHISPER_MODEL:         ${{ github.event.inputs.whisper_model || 'small.en' }}
       CUSTOM_VIDEO_URL:      ${{ github.event.inputs.video_url }}
       VIDEO_INDEX:           ${{ github.event.inputs.video_index }}
@@ -109,7 +114,7 @@ jobs:
           DEBIAN_FRONTEND: noninteractive
         run: |
           sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 update -qq || true
-          sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 install -y -qq ffmpeg fontconfig curl unzip || true
+          sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 install -y -qq ffmpeg fontconfig curl unzip libraqm0 || true
           curl -fsSL https://deno.land/install.sh | sh
           echo "$HOME/.deno/bin" >> "$GITHUB_PATH"
 
@@ -159,7 +164,6 @@ jobs:
           curl -sf http://127.0.0.1:4416/ping && echo "POT OK" || echo "POT unavailable"
 
       - name: Run bot
-        # 🌟 set -o pipefail باعث میشه اگر پایتون کرش کرد، گیت‌هاب متوجه بشه
         run: |
           set -o pipefail
           python3 bot.py 2>&1 | tee bot_run.log
