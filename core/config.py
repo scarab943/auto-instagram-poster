@@ -30,5 +30,6 @@ class Config:
     OVERLAP_SECONDS = 3
     MAX_CHARS_PER_SUB = 70
 
-    FIXED_HASHTAGS_FA = "#انگیزشی #موفقیت"
-    FIXED_HASHTAGS_EN = "#motivation #success"
+    # 🌟 هشتگ‌های ۵ گانه برای جذب فالوور (بدون هشتگ پویا)
+    FIXED_HASHTAGS_FA = "#داستان_انگیزشی #درس_زندگی"
+    FIXED_HASHTAGS_EN = "#GrowthMindset #storytime #disciplineovermotivation"
