@@ -16,7 +16,7 @@ class GeminiService:
         return client
 
     def generate_light_post_data(self, video_title_en, part_text):
-        fallback = {"cover_title_en": " ".join(video_title_en.split()[:5]), "summary_fa": part_text[:100] + "...", "hashtag_fa": "#داستان_انگیزشی"}
+        fallback = {"cover_title_en": " ".join(video_title_en.split()[:5]), "summary_fa": part_text[:100] + "..."}
         client = self._get_client()
         if not client: return fallback
 
@@ -24,8 +24,7 @@ class GeminiService:
 Based on this title: "{video_title_en}" and this text: "{part_text[:500]}", provide:
 1. "cover_title_en": A VERY SHORT English title (MAXIMUM 5 words). MUST BE IN ENGLISH. DO NOT USE PERSIAN.
 2. "summary_fa": A short 1-2 line engaging Persian summary.
-3. "hashtag_fa": Exactly 1 relevant Persian hashtag starting with #.
-Return ONLY a valid JSON object with these 3 keys."""
+Return ONLY a valid JSON object with these 2 keys."""
 
         try:
             response = client.models.generate_content(model="gemini-3.8-flash", contents=prompt)
@@ -36,34 +35,33 @@ Return ONLY a valid JSON object with these 3 keys."""
                 cover_title = fallback["cover_title_en"]
             return {
                 "cover_title_en": cover_title,
-                "summary_fa": data.get("summary_fa", fallback["summary_fa"]),
-                "hashtag_fa": data.get("hashtag_fa", fallback["hashtag_fa"])
+                "summary_fa": data.get("summary_fa", fallback["summary_fa"])
             }
         except Exception as e:
             log.warning(f"Gemini error: {e}")
             return fallback
 
     def generate_carousel_data(self, video_title_en, full_text):
-        # 🌟 متن‌های جایگزین با فرمت + و -
         fallback = {
-            "hook_title": "گفتگویی که مسیر زندگی‌اش را تغییر داد... 🗣️",
+            "hook_title": "گفتگویی که مسیر زندگی‌اش را تغییر داد...",
             "dialogue_1": "+ چرا هر کاری می‌کنم، نتیجه نمی‌گیرم؟\n- چون به جای ایمان به مسیر، فقط منتظر نتیجه هستی.",
             "dialogue_2": "+ پس باید چیکار کنم؟\n- بذرت را بکار و به زمان اعتماد کن. رشد در سکوت اتفاق می‌افتد.",
             "dialogue_3": "+ یعنی باید صبر کنم؟\n- صبر کن، اما دست از تلاش برندار. این راز موفقیت است.",
-            "takeaway": "تغییر واقعی، از درون و با صبر شروع می‌شود. ✨"
+            "takeaway": "تغییر واقعی، از درون و با صبر شروع می‌شود.",
+            "closing": "پایان این گفتگو، آغازی برای تغییر درون ماست."
         }
         client = self._get_client()
         if not client: return fallback
 
-        # 🌟 پرامپت جدید: استخراج دیالوگ‌ها فقط با + و -
         prompt = f"""You are an expert Instagram content creator.
 Based on this video title: "{video_title_en}" and this full transcript: "{full_text[:2500]}", provide a JSON object with:
-1. "hook_title": A very catchy, curiosity-inducing Persian title for the first slide (MAXIMUM 8 words, use 1 emoji).
-2. "dialogue_1": The first part of the dialogue between two characters. Use `+` for the first speaker and `-` for the second speaker. DO NOT USE NAMES (like "پیرمرد" or "جوان"). Format exactly like this: "+ [First speaker text]\n- [Second speaker text]"
-3. "dialogue_2": The middle part of the dialogue in the same format (+ and -).
-4. "dialogue_3": The climax or final part of the dialogue in the same format (+ and -).
-5. "takeaway": The ultimate lesson of the story in a short, punchy Persian sentence (MAXIMUM 10 words, use 1 emoji).
-Return ONLY a valid JSON object with these 5 keys."""
+1. "hook_title": A very catchy, curiosity-inducing Persian title for the first slide (MAXIMUM 8 words).
+2. "dialogue_1": First dialogue. Use `+` for speaker 1 and `-` for speaker 2. Format: "+ [text]\n- [text]"
+3. "dialogue_2": Middle dialogue. Format: "+ [text]\n- [text]"
+4. "dialogue_3": Final dialogue. Format: "+ [text]\n- [text]"
+5. "takeaway": The ultimate lesson in a short, punchy Persian sentence (MAXIMUM 10 words).
+6. "closing": A deep, philosophical closing sentence to end the post peacefully (MAXIMUM 10 words). NO commands like "save" or "watch".
+Return ONLY a valid JSON object with these 6 keys."""
 
         try:
             response = client.models.generate_content(model="gemini-3.8-flash", contents=prompt)
@@ -74,7 +72,8 @@ Return ONLY a valid JSON object with these 5 keys."""
                 "dialogue_1": data.get("dialogue_1", fallback["dialogue_1"]),
                 "dialogue_2": data.get("dialogue_2", fallback["dialogue_2"]),
                 "dialogue_3": data.get("dialogue_3", fallback["dialogue_3"]),
-                "takeaway": data.get("takeaway", fallback["takeaway"])
+                "takeaway": data.get("takeaway", fallback["takeaway"]),
+                "closing": data.get("closing", fallback["closing"])
             }
         except Exception as e:
             log.warning(f"Gemini carousel error: {e}")
