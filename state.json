@@ -343,12 +343,12 @@
   ],
   "queue_index": 63,
   "stats": {
-    "success": 152,
+    "success": 154,
     "failed": 47
   },
-  "current_part": 1,
-  "total_parts": 0,
-  "source_duration": 0,
+  "current_part": 3,
+  "total_parts": 3,
+  "source_duration": 455.0,
   "checkpoint_step": "rendering",
   "custom_video": null,
   "is_paused": false
