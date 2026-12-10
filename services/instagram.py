@@ -12,25 +12,11 @@ class InstagramService:
     def _get_client():
         cl = Client()
         
-        # 🌟 ترفند: جا زدن خود به عنوان یک گوشی واقعی سامسونگ (با version_code اصلاح شده)
-        cl.set_device({
-            "app_version": "269.0.0.18.75",
-            "version_code": "314665256", # 🌟 این خط اضافه شد
-            "android_version": 26,
-            "android_release": "8.0.0",
-            "dpi": "480dpi",
-            "resolution": "1080x1920",
-            "manufacturer": "samsung",
-            "device": "SM-G930F",
-            "model": "herolte",
-            "cpu": "samsungexynos8890"
-        })
-        cl.set_user_agent("Instagram 269.0.0.18.75 Android (26/8.0.0; 480dpi; 1080x1920; samsung; SM-G930F; herolte; samsungexynos8890; en_US; 314665256)")
-        
+        # 🌟 بذار instagrapi خودش دستگاه رو بر اساس سشن تشخیص بده
         log.info("Logging into Instagram by sessionid...")
         cl.login_by_sessionid(Config.INSTAGRAM_SESSIONID)
         
-        # یه مکث کوتاه برای اینکه اینستاگرام فکر کنه ربات داره صفحه رو لود میکنه
+        # مکث کوتاه بعد از لاگین
         time.sleep(3) 
         
         return cl
@@ -72,7 +58,6 @@ class InstagramService:
             cl = InstagramService._get_client()
             paths = [Path(p) for p in image_paths]
             
-            # 🌟 تبدیل مسیرها به فرمت مناسب برای آلبوم
             log.info(f"Uploading Carousel to Instagram ({len(paths)} images)...")
             media = cl.album_upload(paths, caption)
             log.info(f"✅ Carousel upload successful! Media PK: {media.pk}")
