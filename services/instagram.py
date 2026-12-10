@@ -12,10 +12,10 @@ class InstagramService:
     def _get_client():
         cl = Client()
         
-        # 🌟 ترفند: جا زدن خود به عنوان یک گوشی واقعی سامسونگ
-        # این کار باعث میشه اینستاگرام به سشن شک نکنه
+        # 🌟 ترفند: جا زدن خود به عنوان یک گوشی واقعی سامسونگ (با version_code اصلاح شده)
         cl.set_device({
             "app_version": "269.0.0.18.75",
+            "version_code": "314665256", # 🌟 این خط اضافه شد
             "android_version": 26,
             "android_release": "8.0.0",
             "dpi": "480dpi",
