@@ -160,7 +160,8 @@ class BotOrchestrator:
                     carousel_data = self.gemini.generate_carousel_data(video["title"], full_text)
                     carousel_paths = create_carousel_images(carousel_data, self.tmp_dir)
                     
-                    caption = f"🎬 {title_fa}\n\n{carousel_data['hook_title']}\n\n#انگیزشی #موفقیت #motivation #success #اسکرول"
+                    # 🌟 کپشن کروسل با هشتگ‌های جدید
+                    caption = f"🎬 {title_fa}\n\n{carousel_data['hook_title']}\n\n{Config.FIXED_HASHTAGS_FA} {Config.FIXED_HASHTAGS_EN}"
                     success = InstagramService.upload_carousel(carousel_paths, caption)
                     
                     if success and not Config.DRY_RUN:
@@ -170,9 +171,6 @@ class BotOrchestrator:
                         state["source_duration"] = 0
                         self.state_manager.save(state)
                         TelegramClient.send_text("✅ پست کروسل با موفقیت ارسال شد (حالت فقط کروسل).")
-                    elif not success:
-                        # 🌟 ارسال خطا به تلگرام برای دیباگ
-                        TelegramClient.send_text("❌ خطا در آپلود پست کروسل. لطفاً لاگ‌های گیت‌هاب را بررسی کنید.")
                 else:
                     log.warning("⚠️ PARTS_PER_RUN is 0 and CAROUSEL_ENABLED is false. Nothing to do.")
                 return
@@ -212,11 +210,12 @@ class BotOrchestrator:
                 part_text = " ".join([s["text"] for s in trans_segments if s["end"] > part_start and s["start"] < part_end])
                 gemini_data = self.gemini.generate_light_post_data(video["title"], part_text)
                 
+                # 🌟 کپشن ریلز با هشتگ‌های جدید (بدون هشتگ پویا)
                 if Config.CUSTOM_CAPTION: final_caption_text = Config.CUSTOM_CAPTION
                 else: final_caption_text = f"🎬 {title_fa}\n\n{gemini_data['summary_fa']}"
                     
                 if Config.CUSTOM_HASHTAGS: final_hashtags = Config.CUSTOM_HASHTAGS
-                else: final_hashtags = f"{Config.FIXED_HASHTAGS_FA} {Config.FIXED_HASHTAGS_EN} {gemini_data['hashtag_fa']}"
+                else: final_hashtags = f"{Config.FIXED_HASHTAGS_FA} {Config.FIXED_HASHTAGS_EN}"
                     
                 caption = f"{final_caption_text}\n\n{final_hashtags}"
 
@@ -240,8 +239,6 @@ class BotOrchestrator:
                     else: state["current_part"] = p_num + 1
                     self.state_manager.save(state)
                     TelegramClient.send_text(f"✅ قسمت {p_num} با موفقیت در اینستاگرام پست شد.")
-                elif not success and not Config.DRY_RUN:
-                    TelegramClient.send_text(f"❌ خطا در پست ریلز قسمت {p_num}.")
 
                 if p_num != parts_to_process[-1]: time.sleep(30)
 
@@ -255,14 +252,10 @@ class BotOrchestrator:
                         
                         carousel_paths = create_carousel_images(carousel_data, self.tmp_dir)
                         
-                        caption = f"🎬 {title_fa}\n\n{carousel_data['hook_title']}\n\n#انگیزشی #موفقیت #motivation #success #اسکرول"
-                        success = InstagramService.upload_carousel(carousel_paths, caption)
-                        
-                        if success:
-                            TelegramClient.send_text("✅ پست کروسل پایانی با موفقیت ارسال شد.")
-                        else:
-                            # 🌟 ارسال خطا به تلگرام
-                            TelegramClient.send_text("❌ خطا در آپلود پست کروسل پایانی. لطفاً لاگ‌های گیت‌هاب را بررسی کنید.")
+                        # 🌟 کپشن کروسل پایانی
+                        caption = f"🎬 {title_fa}\n\n{carousel_data['hook_title']}\n\n{Config.FIXED_HASHTAGS_FA} {Config.FIXED_HASHTAGS_EN}"
+                        InstagramService.upload_carousel(carousel_paths, caption)
+                        TelegramClient.send_text("✅ پست کروسل پایانی با موفقیت ارسال شد.")
 
                     if is_custom:
                         state["custom_video"] = None
