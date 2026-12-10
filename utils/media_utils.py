@@ -1,4 +1,4 @@
-import os, textwrap, glob
+import os, textwrap, glob, re
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from core.config import Config
 import logging
@@ -52,14 +52,13 @@ def create_masterpiece_cover(best_cover_frame, cover_title_en, part_num, total_p
 
 def create_carousel_images(carousel_data, output_dir):
     try:
-        # 🌟 ۶ اسلاید
         texts = [
             carousel_data.get("hook_title", "گفتگویی که همه چیز را تغییر داد..."),
             carousel_data.get("dialogue_1", ""),
             carousel_data.get("dialogue_2", ""),
             carousel_data.get("dialogue_3", ""),
             carousel_data.get("takeaway", ""),
-            "برای شنیدن این گفتگوی ناب، ریلز را پلی کنید! 🎬"
+            carousel_data.get("closing", "پایان یک گفتگو، آغازی برای تغییر...")
         ]
         
         paths = []
@@ -71,12 +70,12 @@ def create_carousel_images(carousel_data, output_dir):
             else: font_file = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
         gradients = [
-            ((20, 20, 35), (50, 20, 60)),   
-            ((15, 32, 39), (32, 58, 67)),   
-            ((34, 15, 25), (65, 20, 30)),   
-            ((20, 30, 48), (36, 59, 85)),   
-            ((25, 20, 20), (55, 40, 40)),   
-            ((30, 40, 30), (50, 70, 50))    
+            ((15, 15, 25), (40, 15, 50)),   # بنفش تیره
+            ((10, 25, 30), (25, 45, 55)),   # سبز تیره
+            ((30, 10, 20), (55, 15, 25)),   # قرمز تیره
+            ((15, 25, 40), (30, 50, 70)),   # آبی تیره
+            ((20, 15, 15), (45, 30, 30)),   # قهوه‌ای تیره
+            ((25, 25, 30), (50, 50, 60))    # خاکستری تیره (برای پایان)
         ]
 
         for i, text in enumerate(texts):
@@ -90,21 +89,18 @@ def create_carousel_images(carousel_data, output_dir):
                 b = int(top_color[2] + (bottom_color[2] - top_color[2]) * (y / 1350))
                 draw.line([(0, y), (1080, y)], fill=(r, g, b))
 
-            glass = Image.new("RGBA", (900, 900), (255, 255, 255, 15))
-            glass = glass.filter(ImageFilter.GaussianBlur(10))
-            mask = Image.new("L", (900, 900), 0)
-            ImageDraw.Draw(mask).rounded_rectangle([0, 0, 900, 900], radius=40, fill=255)
-            img.paste(glass, (90, 225), mask)
-            
-            draw.rounded_rectangle([90, 225, 990, 1125], radius=40, outline=(255, 255, 255, 50), width=2)
+            overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
+            draw_overlay = ImageDraw.Draw(overlay)
+            draw_overlay.rounded_rectangle([90, 175, 990, 1175], radius=40, fill=(15, 15, 20, 200), outline=(255, 255, 255, 50), width=2)
+            img = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
+            draw = ImageDraw.Draw(img)
 
-            # تنظیم فونت و رنگ
             if i == 0:
-                font_size, wrap_width = 75, 18
+                font_size, wrap_width = 75, 20
             elif i in [1, 2, 3]:
-                font_size, wrap_width = 45, 35  # فونت کوچیک‌تر برای دیالوگ‌های طولانی
+                font_size, wrap_width = 50, 30
             else:
-                font_size, wrap_width = 55, 28
+                font_size, wrap_width = 60, 25
 
             try:
                 fnt = ImageFont.truetype(font_file, font_size)
@@ -113,39 +109,49 @@ def create_carousel_images(carousel_data, output_dir):
                 fnt = ImageFont.load_default()
                 font_small = ImageFont.load_default()
 
-            wrapped = textwrap.fill(text, width=wrap_width)
-            lines = wrapped.split('\n')
+            text = re.sub(r'[^\w\s\.\,\!\?\:\;\-\+\n\u0600-\u06FF]', '', text)
             
-            # محاسبه ارتفاع
-            line_height = font_size + 25
+            if i in [1, 2, 3] and ('-' in text or '+' in text):
+                text = text.replace(' - ', '\n- ').replace(' + ', '\n+ ')
+                if not text.strip().startswith('+'): text = '+' + text.strip()
+                raw_lines = text.split('\n')
+                lines = []
+                for rl in raw_lines:
+                    rl = rl.strip()
+                    if not rl: continue
+                    wrapped = textwrap.fill(rl, width=wrap_width - 2) 
+                    lines.extend(wrapped.split('\n'))
+            else:
+                wrapped = textwrap.fill(text, width=wrap_width)
+                lines = wrapped.split('\n')
+            
+            line_height = font_size + 20
             total_height = len(lines) * line_height
-            ty = 225 + (900 - total_height) // 2
+            ty = 175 + (1000 - total_height) // 2
 
             for line in lines:
-                # 🌟 تشخیص رنگ بر اساس علامت + یا -
-                if line.strip().startswith("+"):
-                    color = (100, 255, 100) # سبز نئونی برای شخصیت اول
-                elif line.strip().startswith("-"):
-                    color = (255, 215, 0) # زرد طلایی برای شخصیت دوم
-                else:
-                    color = (255, 255, 255) # سفید برای بقیه
+                line = line.strip()
+                if not line: continue
                 
+                if i in [1, 2, 3] and line.startswith("+"):
+                    color = (100, 255, 100)
+                elif i in [1, 2, 3] and line.startswith("-"):
+                    color = (255, 215, 0)
+                elif i in [4, 5]:
+                    color = (255, 215, 0)
+                else:
+                    color = (255, 255, 255)
+
                 line_bbox = draw.textbbox((0, 0), line, font=fnt)
                 tw = line_bbox[2] - line_bbox[0]
                 tx = (1080 - tw) // 2
                 
-                # سایه و متن اصلی
                 draw.text((tx + 2, ty + 2), line, font=fnt, fill=(0, 0, 0))
                 draw.text((tx, ty), line, font=fnt, fill=color)
                 ty += line_height
 
-            if i < 5:
-                draw.text((750, 1200), "ورق بزن 👉", font=font_small, fill=(200, 200, 200))
-            else:
-                draw.text((450, 1200), "ذخیره کن 📌", font=font_small, fill=(255, 215, 0))
-            
-            page_text = f"{i+1} / 6"
-            draw.text((900, 1280), page_text, font=font_small, fill=(150, 150, 150))
+            page_text = f"{i+1} / {len(texts)}"
+            draw.text((900, 1250), page_text, font=font_small, fill=(150, 150, 150))
             
             path = os.path.join(output_dir, f"carousel_slide_{i+1}.jpg")
             img.save(path, "JPEG", quality=95)
