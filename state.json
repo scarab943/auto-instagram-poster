@@ -351,5 +351,5 @@
   "source_duration": 0,
   "checkpoint_step": "rendering",
   "custom_video": null,
-  "is_paused": false
+  "is_paused": true
 }
